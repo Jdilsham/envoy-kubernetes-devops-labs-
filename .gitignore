@@ -1,0 +1,19 @@
+# Private keys and certificates
+*.key
+*.pem
+*.crt
+*.p12
+
+# Environment variables
+.env
+.env.*
+
+# Kubernetes credentials
+kubeconfig
+kubeconfig.yaml
+
+# Logs
+*.log
+
+# Temporary files
+tmp/
