@@ -1,0 +1,71 @@
+
+apiVersion: apps/v1
+kind: Deployment
+
+metadata:
+  name: envoy
+  namespace: envoy-labs
+  labels:
+    app: envoy
+
+spec:
+  replicas: 1
+
+  selector:
+    matchLabels:
+      app: envoy
+
+  template:
+    metadata:
+      labels:
+        app: envoy
+
+    spec:
+      containers:
+        - name: envoy
+          image: envoyproxy/envoy:v1.35.0
+          imagePullPolicy: IfNotPresent
+
+          command: ["envoy"]
+
+          args:
+            - "-c"
+            - "/etc/envoy/envoy.yaml"
+            - "--log-level"
+            - "info"
+            - "--concurrency"
+            - "2"
+
+          ports:
+            - name: http
+              containerPort: 10000
+              protocol: TCP
+
+            - name: redis
+              containerPort: 16379
+              protocol: TCP
+
+          volumeMounts:
+            - name: envoy-config-volume
+              mountPath: /etc/envoy
+              readOnly: true
+
+          resources:
+            requests:
+              cpu: "100m"
+              memory: "64Mi"
+            limits:
+              cpu: "500m"
+              memory: "256Mi"
+
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: http
+            initialDelaySeconds: 2
+            periodSeconds: 5
+
+      volumes:
+        - name: envoy-config-volume
+          configMap:
+            name: envoy-config
