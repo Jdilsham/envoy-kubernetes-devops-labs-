@@ -1,0 +1,48 @@
+
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: lb-backend
+  namespace: envoy-labs
+spec:
+  replicas: 3
+
+  selector:
+    matchLabels:
+      app: lb-backend
+
+  template:
+    metadata:
+      labels:
+        app: lb-backend
+
+    spec:
+      containers:
+        - name: python
+          image: python:3.12-slim
+
+          command:
+            - python
+            - -u
+            - /app/app.py
+
+          ports:
+            - name: http
+              containerPort: 8000
+
+          readinessProbe:
+            httpGet:
+              path: /ready
+              port: http
+            initialDelaySeconds: 2
+            periodSeconds: 5
+
+          volumeMounts:
+            - name: app-code
+              mountPath: /app
+              readOnly: true
+
+      volumes:
+        - name: app-code
+          configMap:
+            name: lb-app-code
