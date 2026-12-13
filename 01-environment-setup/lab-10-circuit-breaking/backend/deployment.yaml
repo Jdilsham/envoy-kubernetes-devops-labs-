@@ -1,0 +1,57 @@
+
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: cb-backend
+  namespace: envoy-labs
+
+spec:
+  replicas: 1
+
+  selector:
+    matchLabels:
+      app: cb-backend
+
+  template:
+    metadata:
+      labels:
+        app: cb-backend
+
+    spec:
+      containers:
+        - name: python
+          image: python:3.12-slim
+
+          command:
+            - python
+            - -u
+            - /app/app.py
+
+          ports:
+            - name: http
+              containerPort: 8000
+
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: http
+            initialDelaySeconds: 2
+            periodSeconds: 5
+
+          resources:
+            requests:
+              cpu: 100m
+              memory: 64Mi
+            limits:
+              cpu: 500m
+              memory: 128Mi
+
+          volumeMounts:
+            - name: app-code
+              mountPath: /app
+              readOnly: true
+
+      volumes:
+        - name: app-code
+          configMap:
+            name: cb-app-code
