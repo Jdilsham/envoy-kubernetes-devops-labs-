@@ -1,0 +1,25 @@
+
+apiVersion: v1
+kind: Service
+metadata:
+  name: ratelimit-service
+  namespace: envoy-labs
+
+spec:
+  type: ClusterIP
+
+  selector:
+    app: ratelimit
+
+  ports:
+    - name: grpc
+      port: 8081
+      targetPort: grpc
+
+    - name: http
+      port: 8080
+      targetPort: http
+
+    - name: debug
+      port: 6070
+      targetPort: debug

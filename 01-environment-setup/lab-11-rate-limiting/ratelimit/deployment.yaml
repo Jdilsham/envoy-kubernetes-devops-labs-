@@ -1,0 +1,77 @@
+
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ratelimit
+  namespace: envoy-labs
+
+spec:
+  replicas: 1
+
+  selector:
+    matchLabels:
+      app: ratelimit
+
+  template:
+    metadata:
+      labels:
+        app: ratelimit
+
+    spec:
+      containers:
+        - name: ratelimit
+          image: envoyproxy/ratelimit:master
+
+          command:
+            - /bin/ratelimit
+
+          env:
+            - name: LOG_LEVEL
+              value: debug
+
+            - name: REDIS_SOCKET_TYPE
+              value: tcp
+
+            - name: REDIS_URL
+              value: rl-redis-service:6379
+
+            - name: USE_STATSD
+              value: "false"
+
+            - name: RUNTIME_ROOT
+              value: /data
+
+            - name: RUNTIME_SUBDIRECTORY
+              value: ratelimit
+
+            - name: RUNTIME_IGNOREDOTFILES
+              value: "true"
+
+            - name: RUNTIME_WATCH_ROOT
+              value: "false"
+
+          ports:
+            - name: http
+              containerPort: 8080
+
+            - name: grpc
+              containerPort: 8081
+
+            - name: debug
+              containerPort: 6070
+
+          readinessProbe:
+            tcpSocket:
+              port: grpc
+            initialDelaySeconds: 3
+            periodSeconds: 5
+
+          volumeMounts:
+            - name: ratelimit-config
+              mountPath: /data/ratelimit/config
+              readOnly: true
+
+      volumes:
+        - name: ratelimit-config
+          configMap:
+            name: ratelimit-config

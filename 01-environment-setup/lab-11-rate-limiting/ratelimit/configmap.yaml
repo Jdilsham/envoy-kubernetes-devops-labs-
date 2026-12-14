@@ -1,0 +1,54 @@
+
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: ratelimit-config
+  namespace: envoy-labs
+
+data:
+  config.yaml: |
+    domain: lab-api
+
+    descriptors:
+      - key: generic_key
+        value: global-api
+
+        rate_limit:
+          unit: minute
+          requests_per_unit: 10
+
+      - key: client_id
+
+        rate_limit:
+          unit: minute
+          requests_per_unit: 5
+
+      - key: remote_address
+
+        rate_limit:
+          unit: minute
+          requests_per_unit: 5
+
+      - key: route
+        value: login
+
+        descriptors:
+          - key: client_id
+
+            rate_limit:
+              unit: minute
+              requests_per_unit: 3
+
+      - key: plan
+        value: free
+
+        rate_limit:
+          unit: minute
+          requests_per_unit: 3
+
+      - key: plan
+        value: premium
+
+        rate_limit:
+          unit: minute
+          requests_per_unit: 20
