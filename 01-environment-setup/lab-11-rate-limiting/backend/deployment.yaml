@@ -1,0 +1,55 @@
+
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: rl-backend
+  namespace: envoy-labs
+
+spec:
+  replicas: 1
+
+  selector:
+    matchLabels:
+      app: rl-backend
+
+  template:
+    metadata:
+      labels:
+        app: rl-backend
+
+    spec:
+      containers:
+        - name: nginx
+          image: nginx:1.28-alpine
+
+          command:
+            - /bin/sh
+            - -c
+
+          args:
+            - |
+              cat > /etc/nginx/conf.d/default.conf <<'EOF'
+              server {
+                  listen 80;
+
+                  server_name _;
+
+                  location / {
+                      default_type text/plain;
+                      return 200 "RATE LIMIT BACKEND\nURI: $request_uri\nCLIENT: $http_x_client_id\n";
+                  }
+              }
+              EOF
+
+              exec nginx -g 'daemon off;'
+
+          ports:
+            - name: http
+              containerPort: 80
+
+          readinessProbe:
+            httpGet:
+              path: /
+              port: http
+            initialDelaySeconds: 2
+            periodSeconds: 5
