@@ -1,0 +1,84 @@
+
+apiVersion: apps/v1
+kind: Deployment
+
+metadata:
+  name: envoy
+  namespace: envoy-labs
+
+spec:
+  replicas: 1
+
+  selector:
+    matchLabels:
+      app: envoy
+
+  template:
+    metadata:
+      labels:
+        app: envoy
+
+    spec:
+      containers:
+        - name: envoy
+          image: envoyproxy/envoy:v1.35.0
+
+          args:
+            - -c
+            - /etc/envoy/envoy.yaml
+            - --log-level
+            - info
+
+          ports:
+            - name: http
+              containerPort: 10000
+
+            - name: https
+              containerPort: 10443
+
+            - name: mtls
+              containerPort: 11443
+
+            - name: admin
+              containerPort: 9901
+
+          readinessProbe:
+            tcpSocket:
+              port: http
+            initialDelaySeconds: 2
+            periodSeconds: 5
+
+          volumeMounts:
+            - name: envoy-config
+              mountPath: /etc/envoy/envoy.yaml
+              subPath: envoy.yaml
+              readOnly: true
+
+            - name: server-tls
+              mountPath: /etc/envoy/tls/server
+              readOnly: true
+
+            - name: client-tls
+              mountPath: /etc/envoy/tls/client
+              readOnly: true
+
+            - name: ca
+              mountPath: /etc/envoy/ca
+              readOnly: true
+
+      volumes:
+        - name: envoy-config
+          configMap:
+            name: envoy-config
+
+        - name: server-tls
+          secret:
+            secretName: envoy-server-tls
+
+        - name: client-tls
+          secret:
+            secretName: envoy-client-tls
+
+        - name: ca
+          configMap:
+            name: lab-ca
