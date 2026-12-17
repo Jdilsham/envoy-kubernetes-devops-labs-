@@ -1,0 +1,109 @@
+
+apiVersion: apps/v1
+kind: Deployment
+
+metadata:
+  name: tls-backend
+  namespace: envoy-labs
+
+spec:
+  replicas: 1
+
+  selector:
+    matchLabels:
+      app: tls-backend
+
+  template:
+    metadata:
+      labels:
+        app: tls-backend
+
+    spec:
+      containers:
+        - name: nginx
+          image: nginx:1.28-alpine
+
+          command:
+            - /bin/sh
+            - -c
+
+          args:
+            - |
+              cat > /etc/nginx/conf.d/default.conf <<'EOF'
+              server {
+                  listen 8080;
+
+                  location / {
+                      default_type text/plain;
+                      return 200 "HTTP BACKEND\nURI: $request_uri\n";
+                  }
+              }
+
+              server {
+                  listen 8443 ssl;
+
+                  ssl_certificate /etc/nginx/tls/tls.crt;
+                  ssl_certificate_key /etc/nginx/tls/tls.key;
+
+                  ssl_protocols TLSv1.2 TLSv1.3;
+
+                  location / {
+                      default_type text/plain;
+                      return 200 "HTTPS BACKEND\nTLS: $ssl_protocol\nURI: $request_uri\n";
+                  }
+              }
+
+              server {
+                  listen 9443 ssl;
+
+                  ssl_certificate /etc/nginx/tls/tls.crt;
+                  ssl_certificate_key /etc/nginx/tls/tls.key;
+
+                  ssl_client_certificate /etc/nginx/ca/ca.crt;
+                  ssl_verify_client on;
+
+                  ssl_protocols TLSv1.2 TLSv1.3;
+
+                  location / {
+                      default_type text/plain;
+                      return 200 "MTLS BACKEND\nTLS: $ssl_protocol\nCLIENT: $ssl_client_s_dn\nVERIFY: $ssl_client_verify\n";
+                  }
+              }
+              EOF
+
+              exec nginx -g 'daemon off;'
+
+          ports:
+            - name: http
+              containerPort: 8080
+
+            - name: https
+              containerPort: 8443
+
+            - name: mtls
+              containerPort: 9443
+
+          readinessProbe:
+            httpGet:
+              path: /
+              port: http
+            initialDelaySeconds: 2
+            periodSeconds: 5
+
+          volumeMounts:
+            - name: backend-tls
+              mountPath: /etc/nginx/tls
+              readOnly: true
+
+            - name: ca
+              mountPath: /etc/nginx/ca
+              readOnly: true
+
+      volumes:
+        - name: backend-tls
+          secret:
+            secretName: backend-server-tls
+
+        - name: ca
+          configMap:
+            name: lab-ca
