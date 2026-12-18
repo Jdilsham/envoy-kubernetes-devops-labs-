@@ -1,0 +1,106 @@
+
+apiVersion: apps/v1
+kind: Deployment
+
+metadata:
+  name: web-passthrough
+  namespace: envoy-labs
+
+spec:
+  replicas: 1
+
+  selector:
+    matchLabels:
+      app: web-passthrough
+
+  template:
+    metadata:
+      labels:
+        app: web-passthrough
+
+    spec:
+      containers:
+        - name: nginx
+          image: nginx:1.28-alpine
+
+          command:
+            - /bin/sh
+            - -c
+
+          args:
+            - |
+              cat > /etc/nginx/conf.d/default.conf <<'EOF'
+              server {
+                  listen 8080;
+
+                  location / {
+                      default_type text/plain;
+                      return 200 "WEB HTTP BACKEND\n";
+                  }
+              }
+
+              server {
+                  listen 8443 ssl;
+                  server_name web.lab.test;
+
+                  ssl_certificate /etc/nginx/tls/tls.crt;
+                  ssl_certificate_key /etc/nginx/tls/tls.key;
+
+                  ssl_protocols TLSv1.2 TLSv1.3;
+
+                  location / {
+                      default_type text/plain;
+                      return 200 "WEB TLS BACKEND\nTLS: $ssl_protocol\nSNI: $ssl_server_name\nURI: $request_uri\n";
+                  }
+              }
+              EOF
+
+              exec nginx -g 'daemon off;'
+
+          ports:
+            - name: http
+              containerPort: 8080
+
+            - name: https
+              containerPort: 8443
+
+          readinessProbe:
+            httpGet:
+              path: /
+              port: http
+
+            initialDelaySeconds: 2
+            periodSeconds: 5
+
+          volumeMounts:
+            - name: tls
+              mountPath: /etc/nginx/tls
+              readOnly: true
+
+      volumes:
+        - name: tls
+          secret:
+            secretName: web-passthrough-tls
+
+---
+apiVersion: v1
+kind: Service
+
+metadata:
+  name: web-passthrough-service
+  namespace: envoy-labs
+
+spec:
+  type: ClusterIP
+
+  selector:
+    app: web-passthrough
+
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http
+
+    - name: https
+      port: 8443
+      targetPort: https
